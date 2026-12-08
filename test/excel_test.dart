@@ -1101,4 +1101,23 @@ void main() {
       reason: 'Decoding the file should not throw any exception',
     );
   });
+
+  test('New shared strings keep their whitespace with xml:space="preserve"',
+      () {
+    final excel = Excel.createExcel();
+    excel.tables['Sheet1']!.updateCell(
+        CellIndex.indexByString('A1'), TextCellValue('  padded  '));
+    final bytes = excel.encode()!;
+
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final sharedStringsXml = XmlDocument.parse(utf8.decode(
+        archive.findFile('xl/sharedStrings.xml')!.content));
+    final textElement = sharedStringsXml.findAllElements('t').single;
+    expect(textElement.getAttribute('xml:space'), equals('preserve'));
+    expect(textElement.innerText, equals('  padded  '));
+
+    final decoded = Excel.decodeBytes(bytes);
+    expect(decoded.tables['Sheet1']!.rows[0][0]!.value,
+        equals(TextCellValue('  padded  ')));
+  });
 }
